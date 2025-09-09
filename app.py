@@ -845,6 +845,47 @@ def system_status():
         'nse_connected': nse_manager.cookies is not None
     }
     return jsonify(status)
+# =====================
+# Telegram Webhook Route
+# =====================
+@app.route('/webhook', methods=['POST'])
+def telegram_webhook():
+    try:
+        # Telegram se data receive karo
+        data = request.get_json()
+        logging.info(f"Received Telegram webhook data: {data}")
+        
+        # Message extract karo
+        message = data['message']
+        chat_id = message['chat']['id']
+        text = message.get('text', '')
+        
+        # Logs mein dikhao
+        logging.info(f"Message from {chat_id}: {text}")
+        
+        # Simple reply logic
+        if text.startswith('/'):
+            if text == '/start':
+                reply_text = "🚀 Hello Bhai! Main live ho gaya hu!"
+            elif text == '/hello':
+                reply_text = "Namaste Bhai! Kaise ho?"
+            elif text == '/status':
+                reply_text = "✅ Bot is running on Render!"
+            else:
+                reply_text = f"🤖 Main samjha nahi: {text}"
+            
+            # Reply bhejo
+            TELEGRAM_URL = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
+            requests.post(f"{TELEGRAM_URL}/sendMessage", json={
+                'chat_id': chat_id,
+                'text': reply_text
+            })
+        
+        return 'OK'
+    
+    except Exception as e:
+        logging.error(f"Webhook error: {str(e)}")
+        return 'ERROR'
 
 # =====================
 # Main Application
@@ -887,5 +928,14 @@ if __name__ == '__main__':
     bot.remove_webhook()
     time.sleep(1)
     bot.set_webhook(url=f"{WEBHOOK_URL}/{TELEGRAM_TOKEN}")
-    
+
+    # =====================
+    # Additional Telegram Webhook Setup
+    # =====================
+    # Flask webhook for direct Telegram messages
+    FLASK_WEBHOOK_URL = f"https://trad-bot-assist.onrender.com/webhook"
+    telegram_api_url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/setWebhook"
+    response = requests.get(f"{telegram_api_url}?url={FLASK_WEBHOOK_URL}")
+    logging.info(f"Telegram webhook setup response: {response.json()}")
+
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 8080)))
